@@ -5,6 +5,7 @@ on:
     paths:
       - 'PiggyBank2.zip'
       - 'PiggyBank2-redesign.zip'
+      - 'patches/App.kt'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
@@ -40,6 +41,11 @@ jobs:
             echo "No PiggyBank project archive found"
             exit 1
           fi
+
+      - name: Apply Kotlin syntax fix
+        run: |
+          mkdir -p app/src/main/java/com/example/piggybank/ui
+          cp patches/App.kt app/src/main/java/com/example/piggybank/ui/App.kt
 
       - name: Build APK
         run: gradle --no-daemon clean :app:assembleDebug
