@@ -41,10 +41,12 @@ jobs:
             exit 1
           fi
           test -f app/build.gradle || test -f app/build.gradle.kts
-      - name: Apply Kotlin source files
+      - name: Apply Kotlin source files and mascot image
         run: |
           mkdir -p app/src/main/java/com/example/piggybank/ui
+          mkdir -p app/src/main/res/drawable-nodpi
           cp patches/*.kt app/src/main/java/com/example/piggybank/ui/
+          cp patches/pinky_reference.webp app/src/main/res/drawable-nodpi/pinky_reference.webp
       - name: Configure Maven mirror in settings repositories
         run: |
           cat > ci.init.gradle <<'EOF'
