@@ -6,6 +6,7 @@ on:
       - 'PiggyBank2.zip'
       - 'PiggyBank2-redesign.zip'
       - 'patches/App.kt'
+      - 'README.md'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
