@@ -42,13 +42,26 @@ jobs:
             exit 1
           fi
 
-      - name: Apply Kotlin syntax fix
+      - name: Apply Kotlin source file
         run: |
           mkdir -p app/src/main/java/com/example/piggybank/ui
           cp patches/App.kt app/src/main/java/com/example/piggybank/ui/App.kt
 
+      - name: Configure Maven Central mirror
+        run: |
+          cat > ci.init.gradle <<'EOF'
+          allprojects {
+              repositories {
+                  maven {
+                      name = "GoogleMavenCentralMirror"
+                      url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+                  }
+              }
+          }
+          EOF
+
       - name: Build APK
-        run: gradle --no-daemon clean :app:assembleDebug
+        run: gradle --no-daemon --init-script ci.init.gradle clean :app:assembleDebug --refresh-dependencies
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
