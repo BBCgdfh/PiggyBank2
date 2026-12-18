@@ -28,14 +28,15 @@ data class SharedGoal(
     val target: Long, val cover: Int, val total: Long, val members: Int
 )
 
-data class SDeposit(val userId: String, val amount: Long, val note: String, val at: Long)
+data class SDeposit(val id: String, val userId: String, val amount: Long, val note: String, val at: Long)
 data class Msg(val id: Long, val userId: String, val body: String, val at: Long)
 data class Member(val id: String, val nick: String, val avatar: String)
 data class GoalDetail(
     val goalId: String,
     val deposits: List<SDeposit>,
     val messages: List<Msg>,
-    val members: Map<String, Member>
+    val members: Map<String, Member>,
+    val reactions: Map<String, List<String>> = emptyMap()
 )
 
 data class OnlineUi(
@@ -219,7 +220,7 @@ class OnlineRepo(context: Context) {
 
     suspend fun detail(goalId: String): GoalDetail {
         val deps = JSONArray(
-            rest("GET", "/shared_deposits?goal_id=eq.$goalId&select=user_id,amount,note,created_at&order=created_at.asc&limit=500")
+            rest("GET", "/shared_deposits?goal_id=eq.$goalId&select=id,user_id,amount,note,created_at&order=created_at.asc&limit=500")
         )
         val msgs = JSONArray(
             rest("GET", "/messages?goal_id=eq.$goalId&select=id,user_id,body,created_at&order=id.desc&limit=100")
@@ -236,13 +237,24 @@ class OnlineRepo(context: Context) {
         }
         val deposits = (0 until deps.length()).map {
             val o = deps.getJSONObject(it)
-            SDeposit(o.getString("user_id"), o.getLong("amount"), o.optString("note", ""), ms(o.getString("created_at")))
+            SDeposit(o.getString("id"), o.getString("user_id"), o.getLong("amount"), o.optString("note", ""), ms(o.getString("created_at")))
         }
         val messages = (0 until msgs.length()).map {
             val o = msgs.getJSONObject(it)
             Msg(o.getLong("id"), o.getString("user_id"), o.getString("body"), ms(o.getString("created_at")))
         }.reversed()
-        return GoalDetail(goalId, deposits, messages, members)
+        val reactions: Map<String, List<String>> = try {
+            val r = JSONArray(rest("GET", "/shared_reactions?goal_id=eq.$goalId&select=deposit_id,user_id"))
+            val m = HashMap<String, MutableList<String>>()
+            for (i in 0 until r.length()) {
+                val o = r.getJSONObject(i)
+                m.getOrPut(o.getString("deposit_id")) { mutableListOf() }.add(o.getString("user_id"))
+            }
+            m
+        } catch (e: ApiException) {
+            emptyMap()
+        }
+        return GoalDetail(goalId, deposits, messages, members, reactions)
     }
 
     suspend fun addDeposit(goalId: String, amount: Long, note: String) {
@@ -250,6 +262,18 @@ class OnlineRepo(context: Context) {
         val body = JSONObject().put("goal_id", goalId).put("user_id", session.userId)
             .put("amount", amount).put("note", note).toString()
         rest("POST", "/shared_deposits", body, "return=minimal")
+    }
+
+    suspend fun setReaction(goalId: String, depositId: String, on: Boolean) {
+        session.token()
+        val uid = session.userId
+        if (on) {
+            val body = JSONObject().put("deposit_id", depositId).put("user_id", uid)
+                .put("goal_id", goalId).put("emoji", "👏").toString()
+            rest("POST", "/shared_reactions", body, "return=minimal")
+        } else {
+            rest("DELETE", "/shared_reactions?deposit_id=eq.$depositId&user_id=eq.$uid", null, "return=minimal")
+        }
     }
 
     suspend fun sendMessage(goalId: String, text: String) {

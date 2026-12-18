@@ -115,13 +115,13 @@ class PiggyViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- цели ----------
-    fun createGoal(title: String, emoji: String, target: Long, cover: Int, category: String, imageUri: Uri?) {
+    fun createGoal(title: String, emoji: String, target: Long, cover: Int, category: String, imageUri: Uri?, dueAt: Long? = null) {
         viewModelScope.launch {
             val path = imageUri?.let { withContext(Dispatchers.IO) { copyImage(it) } }
             dao.insertGoal(
                 Goal(
                     title = title, emoji = emoji, target = target, imagePath = path,
-                    coverIndex = cover, category = category, createdAt = System.currentTimeMillis()
+                    coverIndex = cover, category = category, createdAt = System.currentTimeMillis(), dueAt = dueAt
                 )
             )
         }
@@ -318,6 +318,8 @@ class PiggyViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshDetail() = launchDetail { }
+
+    fun toggleReaction(depositId: String, mine: Boolean) = launchDetail { id -> repo.setReaction(id, depositId, !mine) }
 
     fun sendMessage(text: String) = launchDetail { id -> repo.sendMessage(id, text.trim()) }
 

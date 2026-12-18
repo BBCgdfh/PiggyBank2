@@ -2,6 +2,8 @@ package com.example.piggybank.data
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity
@@ -13,7 +15,8 @@ data class Goal(
     val imagePath: String?,
     val coverIndex: Int,
     val category: String,
-    val createdAt: Long
+    val createdAt: Long,
+    val dueAt: Long? = null
 )
 
 @Entity
@@ -108,9 +111,15 @@ interface PiggyDao {
     suspend fun deleteHabit(id: Long)
 }
 
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE Goal ADD COLUMN dueAt INTEGER")
+    }
+}
+
 @Database(
     entities = [Goal::class, Deposit::class, AutoRule::class, Habit::class, Claim::class],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class PiggyDb : RoomDatabase() {
@@ -121,7 +130,7 @@ abstract class PiggyDb : RoomDatabase() {
         fun get(context: Context): PiggyDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext, PiggyDb::class.java, "piggy.db"
-            ).fallbackToDestructiveMigration().build().also { instance = it }
+            ).addMigrations(MIGRATION_3_4).fallbackToDestructiveMigration().build().also { instance = it }
         }
     }
 }

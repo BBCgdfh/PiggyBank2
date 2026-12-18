@@ -50,6 +50,7 @@ fun HomeScreen(
 ) {
     var toDelete by remember { mutableStateOf<Goal?>(null) }
     val streak = remember(deposits) { streakOf(deposits) }
+    val paused = remember(deposits) { isStreakPaused(deposits) }
     val totalSaved = remember(deposits) { deposits.sumOf { it.amount }.coerceAtLeast(0L) }
     val level = levelInfo(points)
     val xpProgress = (level.into.toFloat() / level.need).coerceIn(0f, 1f)
@@ -69,7 +70,7 @@ fun HomeScreen(
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("🔥", fontSize = 17.sp)
                         Spacer(Modifier.width(5.dp))
-                        Text("$streak дн.", color = Color(0xFF2868D8), fontWeight = FontWeight.Bold)
+                        Text(if (paused) "$streak дн. ⏸" else "$streak дн.", color = Color(0xFF2868D8), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -236,6 +237,19 @@ private fun GoalCard(
                 Text(if (total >= goal.target) "🏆" else "✨", fontSize = 22.sp)
             }
             Text(if (total >= goal.target) "Мечта исполнена!" else "Осталось ${rub(goal.target - total)}", color = Color(0xFF71829D), fontSize = 12.sp)
+            val due = goal.dueAt
+            if (due != null && total < goal.target) {
+                val pace = paceFor(goal.target - total, due)
+                if (pace != null && pace.daysLeft > 0) {
+                    Text("⏳ до ${fmtDate(due)} · ещё ${pace.daysLeft} дн.", color = Color(0xFF71829D), fontSize = 12.sp)
+                    Text(
+                        "Нужно откладывать: ${rub(pace.perDay)}/день · ${rub(pace.perWeek)}/нед · ${rub(pace.perMonth)}/мес",
+                        color = Purple, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                    )
+                } else {
+                    Text("⏳ срок вышел (${fmtDate(due)}), но цель ещё можно достичь", color = Color(0xFFC62828), fontSize = 12.sp)
+                }
+            }
             Spacer(Modifier.height(9.dp))
             LinearProgressIndicator(progress = { anim }, modifier = Modifier.fillMaxWidth().height(9.dp).clip(CircleShape), color = Pink, trackColor = Color(0xFFE5EFFB))
             Spacer(Modifier.height(7.dp))

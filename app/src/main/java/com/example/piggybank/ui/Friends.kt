@@ -130,7 +130,13 @@ fun FriendsScreen(
                 }
             }
             item {
-                Text("🏆 Рейтинг друзей", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(top = 4.dp))
+                Column(Modifier.padding(top = 4.dp)) {
+                    Text("🏆 Рейтинг друзей", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text(
+                        "Призы здесь без реальных денег: награды, звания и задание 👑 для лидера недели.",
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             itemsIndexed(state.board) { i, r -> BoardLine(i, r) }
             item {
@@ -240,7 +246,8 @@ fun SharedGoalScreen(
     onPoll: () -> Unit,
     onDeposit: (Long, String) -> Unit,
     onSend: (String) -> Unit,
-    onInvite: (String) -> Unit
+    onInvite: (String) -> Unit,
+    onReact: (String, Boolean) -> Unit = { _, _ -> }
 ) {
     BackHandler(onBack = onBack)
     LaunchedEffect(goal.id) {
@@ -257,7 +264,7 @@ fun SharedGoalScreen(
     val feed = remember(detail) {
         val list = mutableListOf<Feed>()
         detail?.messages?.forEach { list.add(Feed("m${it.id}", it.at, it, null)) }
-        detail?.deposits?.forEachIndexed { i, d -> list.add(Feed("d$i-${d.at}", d.at, null, d)) }
+        detail?.deposits?.forEachIndexed { i, d -> list.add(Feed("d${d.id}", d.at, null, d)) }
         list.sortedBy { it.at }
     }
     var text by remember { mutableStateOf("") }
@@ -322,11 +329,20 @@ fun SharedGoalScreen(
                     }
                 } else if (d != null) {
                     val who = if (d.userId == myId) "Ты" else members[d.userId]?.nick ?: "Друг"
-                    Text(
-                        "💰 $who пополнил(а) на ${rub(d.amount)}" + if (d.note.isBlank()) "" else " · ${d.note}",
-                        Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    val ups = detail?.reactions?.get(d.id).orEmpty()
+                    val mineReaction = myId in ups
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            "💰 $who пополнил(а) на ${rub(d.amount)}" + if (d.note.isBlank()) "" else " · ${d.note}",
+                            Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FilterChip(
+                            selected = mineReaction,
+                            onClick = { onReact(d.id, mineReaction) },
+                            label = { Text(if (ups.isEmpty()) "👏" else "👏 ${ups.size}", fontSize = 12.sp) }
+                        )
+                    }
                 }
             }
         }

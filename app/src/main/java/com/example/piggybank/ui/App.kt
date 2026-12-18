@@ -87,8 +87,9 @@ private fun Root(vm: PiggyViewModel, ui: UiSettings) {
     val mascot = remember { MascotState() }
 
     val claimKeys = remember(claims) { claims.map { it.claimKey }.toSet() }
-    val quests = remember(deposits, claimKeys, ui.currency) {
-        buildQuests(deposits, claimKeys, Currency.info.unit)
+    val leader = online.board.size >= 2 && online.board.firstOrNull()?.isMe == true
+    val quests = remember(deposits, claimKeys, ui.currency, leader) {
+        buildQuests(deposits, claimKeys, Currency.info.unit, leader)
     }
     val ownedKinds = remember(claims) { claims.map { it.itemId }.toSet().size }
 
@@ -130,8 +131,8 @@ private fun Root(vm: PiggyViewModel, ui: UiSettings) {
             )
         } else if (c != null) {
             BackHandler { creating = null }
-            CreateGoalScreen(c, onClose = { creating = null }) { title, emoji, target, cover, uri ->
-                vm.createGoal(title, emoji, target, cover, c.category, uri)
+            CreateGoalScreen(c, onClose = { creating = null }) { title, emoji, target, cover, uri, due ->
+                vm.createGoal(title, emoji, target, cover, c.category, uri, due)
                 creating = null
                 tab = 0
             }
@@ -157,7 +158,8 @@ private fun Root(vm: PiggyViewModel, ui: UiSettings) {
                     onPoll = { vm.refreshDetail() },
                     onDeposit = { amount, note -> vm.addSharedDeposit(amount, note) },
                     onSend = { vm.sendMessage(it) },
-                    onInvite = { vm.invite(it) }
+                    onInvite = { vm.invite(it) },
+                    onReact = { depId, mine -> vm.toggleReaction(depId, mine) }
                 )
             } else {
                 LaunchedEffect(Unit) { sharedOpen = null }

@@ -34,7 +34,7 @@ class Quest(
 private fun weekKey(d: LocalDate) = "${d.get(IsoFields.WEEK_BASED_YEAR)}-W${d.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}"
 private fun monthKey(d: LocalDate) = "${d.year}-${d.monthValue}"
 
-fun buildQuests(deposits: List<Deposit>, claimed: Set<String>, unit: Long): List<Quest> {
+fun buildQuests(deposits: List<Deposit>, claimed: Set<String>, unit: Long, leader: Boolean = false): List<Quest> {
     val today = LocalDate.now()
     val pos = deposits.filter { it.amount > 0 }
     val dk = today.toString(); val wk = weekKey(today); val mk = monthKey(today)
@@ -54,6 +54,7 @@ fun buildQuests(deposits: List<Deposit>, claimed: Set<String>, unit: Long): List
         q("w_sum", Period.WEEK, "💰", "Пополни на ${rub(unit)} за неделю", unit, week.sumOf { it.amount }, 50, true),
         q("w_cnt", Period.WEEK, "📅", "Сделай 3 пополнения за неделю", 3, week.size.toLong(), 40, false),
         q("w_days", Period.WEEK, "🗓️", "Пополняй в 4 разных дня недели", 4, week.map { dateOf(it.createdAt) }.toSet().size.toLong(), 70, false),
+        q("w_leader", Period.WEEK, "👑", "Будь первым в рейтинге друзей", 1, if (leader) 1 else 0, 80, false),
         q("m_sum", Period.MONTH, "🏦", "Пополни на ${rub(unit * 5)} за месяц", unit * 5, month.sumOf { it.amount }, 200, true),
         q("m_cnt", Period.MONTH, "📈", "Сделай 12 пополнений за месяц", 12, month.size.toLong(), 150, false),
         q("m_streak", Period.MONTH, "⚡", "Серия 7 дней подряд", 7, minOf(streak, 7).toLong(), 120, false)

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.example.piggybank.ui
 
 import android.graphics.BitmapFactory
@@ -13,6 +15,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import java.time.ZoneId
+import java.time.LocalDate
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -41,7 +46,7 @@ class Prefill(
 fun CreateGoalScreen(
     prefill: Prefill,
     onClose: () -> Unit,
-    onCreate: (title: String, emoji: String, target: Long, cover: Int, image: Uri?) -> Unit
+    onCreate: (title: String, emoji: String, target: Long, cover: Int, image: Uri?, dueAt: Long?) -> Unit
 ) {
     val ctx = LocalContext.current
     var title by remember { mutableStateOf(prefill.title) }
@@ -49,6 +54,8 @@ fun CreateGoalScreen(
     var amount by remember { mutableStateOf(if (prefill.target > 0) prefill.target.toString() else "") }
     var cover by remember { mutableIntStateOf(prefill.cover) }
     var image by remember { mutableStateOf<Uri?>(null) }
+    var term by remember { mutableStateOf("") }
+    var termUnit by remember { mutableIntStateOf(2) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) image = uri
@@ -133,14 +140,44 @@ fun CreateGoalScreen(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth()
         )
-        if (target > 0) {
+        Text("Срок накопления (необязательно)", fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(
+                value = term, onValueChange = { term = it.filter(Char::isDigit).take(3) },
+                label = { Text("Сколько") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.width(110.dp)
+            )
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("дней", "недель", "месяцев", "лет").forEachIndexed { i, n ->
+                    FilterChip(selected = termUnit == i, onClick = { termUnit = i }, label = { Text(n) })
+                }
+            }
+        }
+        val termN = term.toLongOrNull() ?: 0L
+        val dueDate: LocalDate? = if (termN > 0) {
+            when (termUnit) {
+                0 -> LocalDate.now().plusDays(termN)
+                1 -> LocalDate.now().plusWeeks(termN)
+                2 -> LocalDate.now().plusMonths(termN)
+                else -> LocalDate.now().plusYears(termN)
+            }
+        } else null
+        val dueAt: Long? = dueDate?.atStartOfDay(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+        val pace = if (target > 0) paceFor(target, dueAt) else null
+        if (pace != null && dueAt != null) {
             Text(
-                "За 6 месяцев: ${rub((target + 5) / 6)} в месяц · за год: ${rub((target + 11) / 12)} в месяц",
+                "К ${fmtDate(dueAt)}: ${rub(pace.perDay)}/день · ${rub(pace.perWeek)}/нед · ${rub(pace.perMonth)}/мес",
+                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold
+            )
+        } else if (target > 0) {
+            Text(
+                "Без срока. Укажи срок, и я посчитаю, сколько откладывать в день, неделю и месяц.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Button(
-            onClick = { onCreate(title.trim(), emoji.ifBlank { "🎯" }, target, cover, image) },
+            onClick = { onCreate(title.trim(), emoji.ifBlank { "🎯" }, target, cover, image, dueAt) },
             enabled = title.isNotBlank() && target > 0,
             modifier = Modifier.fillMaxWidth().height(54.dp)
         ) { Text("Создать цель", fontSize = 17.sp) }

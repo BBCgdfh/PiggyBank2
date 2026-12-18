@@ -12,6 +12,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** unit: «круглая» сумма для недельного задания в этой валюте (200 ₽ ≈ 5 $). */
@@ -59,17 +60,47 @@ fun fmtDate(ms: Long): String =
 fun fmtDateTime(ms: Long): String =
     Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
 
-/** Серия: сколько дней подряд были пополнения (серия жива, пока не кончился сегодняшний день). */
+/** Серия с «паузой»: один пропущенный день (не чаще раза в неделю) не обрывает серию. */
 fun streakOf(deposits: List<Deposit>): Int {
     val days = deposits.filter { it.amount > 0 }.map { dateOf(it.createdAt) }.toSet()
+    if (days.isEmpty()) return 0
     var d = LocalDate.now()
     if (d !in days) d = d.minusDays(1)
     var count = 0
-    while (d in days) {
-        count++
-        d = d.minusDays(1)
+    var sincePause = 7
+    while (true) {
+        if (d in days) {
+            count++
+            sincePause++
+            d = d.minusDays(1)
+        } else if (sincePause >= 7 && d.minusDays(1) in days) {
+            sincePause = 0
+            d = d.minusDays(1)
+        } else {
+            break
+        }
     }
     return count
+}
+
+/** Серия жива только благодаря паузе: вчера пополнения не было. */
+fun isStreakPaused(deposits: List<Deposit>): Boolean {
+    val days = deposits.filter { it.amount > 0 }.map { dateOf(it.createdAt) }.toSet()
+    val today = LocalDate.now()
+    return streakOf(deposits) > 0 && today !in days && today.minusDays(1) !in days
+}
+
+class Pace(val daysLeft: Long, val perDay: Long, val perWeek: Long, val perMonth: Long)
+
+/** Сколько откладывать, чтобы успеть к сроку. null, если срока нет или цель уже набрана. */
+fun paceFor(remaining: Long, dueAt: Long?): Pace? {
+    if (dueAt == null || remaining <= 0) return null
+    val days = ChronoUnit.DAYS.between(LocalDate.now(), dateOf(dueAt))
+    if (days <= 0) return Pace(days, remaining, remaining, remaining)
+    val perDay = (remaining + days - 1) / days
+    val perWeek = minOf(remaining, Math.ceil(remaining / (days / 7.0)).toLong())
+    val perMonth = minOf(remaining, Math.ceil(remaining / (days / 30.4375)).toLong())
+    return Pace(days, perDay, perWeek, perMonth)
 }
 
 fun decodeSampled(path: String): ImageBitmap? =
