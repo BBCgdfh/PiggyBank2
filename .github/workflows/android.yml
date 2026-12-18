@@ -1,53 +1,35 @@
 name: Build PiggyBank APK
+
 on:
   push:
-    paths:
-      - 'PiggyBank2.zip'
-      - 'PiggyBank2-redesign.zip'
-      - 'patches/**'
-      - 'README.md'
-      - '.github/workflows/android.yml'
+    branches: [main]
   workflow_dispatch:
+
 permissions:
-  contents: read
+  contents: write
+
 concurrency:
   group: piggybank-apk-build
   cancel-in-progress: true
+
 jobs:
   build:
     name: Build debug APK
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
+
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
           cache-read-only: false
-      - name: Extract Android project archive
-        run: |
-          if [ -f PiggyBank2-redesign.zip ]; then
-            unzip -oq PiggyBank2-redesign.zip -d .
-          elif [ -f PiggyBank2.zip ]; then
-            unzip -oq PiggyBank2.zip -d .
-          else
-            echo "No PiggyBank project archive found"
-            exit 1
-          fi
-          test -f app/build.gradle || test -f app/build.gradle.kts
-      - name: Apply Kotlin source files and mascot image
-        run: |
-          mkdir -p app/src/main/java/com/example/piggybank/ui
-          mkdir -p app/src/main/res/drawable-nodpi
-          cp patches/*.kt app/src/main/java/com/example/piggybank/ui/
-          cp patches/pinky_reference.webp app/src/main/res/drawable-nodpi/pinky_reference.webp
-      - name: Configure Maven mirror in settings repositories
+
+      - name: Configure Maven mirror
         run: |
           cat > ci.init.gradle <<'EOF'
           settingsEvaluated { settings ->
@@ -59,16 +41,30 @@ jobs:
               }
           }
           EOF
+
       - name: Build APK
-        run: gradle --no-daemon --init-script ci.init.gradle clean :app:assembleDebug --stacktrace
-      - name: Verify APK exists
+        run: gradle --no-daemon --init-script ci.init.gradle :app:assembleDebug --stacktrace 2>&1 | tee build.log
+
+      - name: Report compile errors
+        if: failure()
         run: |
-          test -s app/build/outputs/apk/debug/app-debug.apk
-          ls -lh app/build/outputs/apk/debug/app-debug.apk
-      - name: Upload APK
+          grep -E '^e: |error:|What went wrong|Execution failed|Unresolved|FAILURE' -A2 build.log | head -80 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: PiggyBank-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish APK to Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "build-${{ github.run_number }}" \
+            app/build/outputs/apk/debug/app-debug.apk \
+            --title "Build ${{ github.run_number }}" \
+            --notes "Debug APK"
