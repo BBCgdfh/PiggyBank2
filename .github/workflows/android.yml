@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - 'PiggyBank2.zip'
+      - 'PiggyBank2-redesign.zip'
+      - '.github/workflows/android.yml'
   workflow_dispatch:
 
 permissions:
@@ -29,7 +31,15 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extract Android project archive
-        run: unzip -oq PiggyBank2.zip -d .
+        run: |
+          if [ -f PiggyBank2-redesign.zip ]; then
+            unzip -oq PiggyBank2-redesign.zip -d .
+          elif [ -f PiggyBank2.zip ]; then
+            unzip -oq PiggyBank2.zip -d .
+          else
+            echo "No PiggyBank project archive found"
+            exit 1
+          fi
 
       - name: Build APK
         run: gradle --no-daemon clean :app:assembleDebug
