@@ -3,10 +3,12 @@
 package com.example.piggybank.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -174,12 +176,15 @@ private fun Root(vm: PiggyViewModel, ui: UiSettings) {
                         else -> MoreScreen(vm, goals, totals, deposits, rules, habits, ui)
                     }
                     if (ui.mascot && tab != 0) {
-                        MascotBar(
-                            state = mascot,
-                            hasGoals = goals.isNotEmpty(),
-                            onOpenDeposit = { goals.firstOrNull()?.let { depositFor = it } },
-                            modifier = Modifier.align(Alignment.BottomStart)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(start = 8.dp, bottom = 8.dp)
+                                .size(104.dp)
+                                .clickable { goals.firstOrNull()?.let { depositFor = it } }
+                        ) {
+                            PiggyCharacter(Modifier.fillMaxSize())
+                        }
                     }
                 }
             }
