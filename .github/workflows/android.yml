@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: piggybank-apk-build
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build debug APK
@@ -30,6 +34,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-read-only: false
 
       - name: Extract Android project archive
         run: |
@@ -41,17 +46,30 @@ jobs:
             echo "No PiggyBank project archive found"
             exit 1
           fi
+          test -f app/build.gradle || test -f app/build.gradle.kts || {
+            echo "Android app module not found after extraction"
+            find . -maxdepth 4 -type f | head -100
+            exit 1
+          }
 
       - name: Apply Kotlin source file
         run: |
-          mkdir -p app/src/main/java/com/example/piggybank/ui
-          cp patches/App.kt app/src/main/java/com/example/piggybank/ui/App.kt
+          if [ -f patches/App.kt ]; then
+            mkdir -p app/src/main/java/com/example/piggybank/ui
+            cp patches/App.kt app/src/main/java/com/example/piggybank/ui/App.kt
+          fi
 
-      - name: Configure Maven Central mirror
+      - name: Configure Maven mirror in settings repositories
         run: |
           cat > ci.init.gradle <<'EOF'
-          allprojects {
-              repositories {
+          settingsEvaluated { settings ->
+              settings.pluginManagement.repositories {
+                  maven {
+                      name = "GoogleMavenCentralMirror"
+                      url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+                  }
+              }
+              settings.dependencyResolutionManagement.repositories {
                   maven {
                       name = "GoogleMavenCentralMirror"
                       url = uri("https://maven-central.storage-download.googleapis.com/maven2")
@@ -61,7 +79,13 @@ jobs:
           EOF
 
       - name: Build APK
-        run: gradle --no-daemon --init-script ci.init.gradle clean :app:assembleDebug --refresh-dependencies
+        run: |
+          gradle --no-daemon --init-script ci.init.gradle clean :app:assembleDebug --stacktrace
+
+      - name: Verify APK exists
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
